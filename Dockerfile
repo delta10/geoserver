@@ -119,12 +119,6 @@ RUN mkdir -p /opt/geoserver_data && \
 RUN mkdir -p /opt/additional_libs && \
     chown -R geoserver /opt/additional_libs
 
-# OAuth2 / OpenID Connect plugin
-RUN wget --progress=bar:force:noscroll -c \
-    ${STABLE_EXTENSIONS_URL}/geoserver-${STABLE_EXTENSIONS_VERSION}-SNAPSHOT-sec-oidc-plugin.zip \
-    -O /opt/additional_libs/geoserver-${STABLE_EXTENSIONS_VERSION}-SNAPSHOT-sec-oidc-plugin.zip && \
-    unzip -q -o -d ${GEOSERVER_LIB_DIR} /opt/additional_libs/geoserver-${STABLE_EXTENSIONS_VERSION}-SNAPSHOT-sec-oidc-plugin.zip "*.jar"
-
 # SQLServer plugin (Microsoft SQL)
 RUN wget --progress=bar:force:noscroll -c \
     ${STABLE_EXTENSIONS_URL}/geoserver-${STABLE_EXTENSIONS_VERSION}-SNAPSHOT-sqlserver-plugin.zip \
