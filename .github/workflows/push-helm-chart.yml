@@ -22,7 +22,7 @@ jobs:
 
       - name: Helm | Login
         id: login
-        run: echo ${{ secrets.GITHUB_TOKEN }} | helm registry login -u ${{ github.actor }} --password-stdin $REGISTRY/delta10
+        run: echo ${{ secrets.GITHUB_TOKEN }} | helm registry login -u ${{ github.actor }} --password-stdin "$REGISTRY"
 
       - name: Get versions
         id: version
@@ -46,4 +46,4 @@ jobs:
 
       - name: Helm | Logout
         if: always()
-        run: helm registry logout $REGISTRY/delta10
+        run: helm registry logout "$REGISTRY"
