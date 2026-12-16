@@ -1,9 +1,12 @@
 FROM ubuntu:24.04 AS tomcat
 
-ARG GEOSERVER_VERSION=3.0.2
+ARG GEOSERVER_VERSION=3.0.3
 
-ARG STABLE_EXTENSIONS_VERSION=3.0.2
+ARG STABLE_EXTENSIONS_VERSION=3.0.3
 ARG STABLE_EXTENSIONS_URL=https://downloads.sourceforge.net/project/geoserver/GeoServer/${STABLE_EXTENSIONS_VERSION}/extensions
+
+ARG COMMUNITY_EXTENSIONS_URL=https://build.geoserver.org/geoserver/3.0.x/community-latest
+ARG COMMUNITY_EXTENSIONS_VERSION=3.0.4
 
 ARG TOMCAT_VERSION=11.0.24
 
@@ -76,12 +79,14 @@ FROM tomcat AS install
 ARG GS_VERSION=$GEOSERVER_VERSION
 ARG GS_BUILD=release
 
+ARG COMMUNITY_EXTENSIONS_URL=$COMMUNITY_EXTENSIONS_URL
+ARG COMMUNITY_EXTENSIONS_VERSION=$COMMUNITY_EXTENSIONS_VERSION
+
 ENV GEOSERVER_VERSION=$GS_VERSION
 ENV GEOSERVER_BUILD=$GS_BUILD
 ENV GEOSERVER_DATA_DIR=/opt/geoserver_data/
 ENV GEOSERVER_REQUIRE_FILE=$GEOSERVER_DATA_DIR/global.xml
 ENV GEOSERVER_LIB_DIR=$CATALINA_HOME/webapps/geoserver/WEB-INF/lib/
-ENV WAR_ZIP_URL=$WAR_ZIP_URL
 ENV SKIP_DEMO_DATA=false
 ENV ROOT_WEBAPP_REDIRECT=false
 
@@ -150,14 +155,59 @@ RUN wget --progress=bar:force:noscroll -c \
     -O /opt/additional_libs/geoserver-${STABLE_EXTENSIONS_VERSION}-geopkg-output-plugin.zip && \
     unzip -q -o -d ${GEOSERVER_LIB_DIR} /opt/additional_libs/geoserver-${STABLE_EXTENSIONS_VERSION}-geopkg-output-plugin.zip "*.jar"
 
+# Cloud Optimized GeoTIFF plugin
+RUN wget --progress=bar:force:noscroll -c \
+    ${COMMUNITY_EXTENSIONS_URL}/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-cog-http-plugin.zip \
+    -O /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-cog-http-plugin.zip && \
+    unzip -q -o -d ${GEOSERVER_LIB_DIR} /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-cog-http-plugin.zip "*.jar"
+
+RUN wget --progress=bar:force:noscroll -c \
+    ${COMMUNITY_EXTENSIONS_URL}/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-cog-s3-plugin.zip \
+    -O /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-cog-s3-plugin.zip && \
+    unzip -q -o -d ${GEOSERVER_LIB_DIR} /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-cog-s3-plugin.zip "*.jar"
+
+RUN wget --progress=bar:force:noscroll -c \
+    ${COMMUNITY_EXTENSIONS_URL}/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-cog-azure-plugin.zip \
+    -O /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-cog-azure-plugin.zip && \
+    unzip -q -o -d ${GEOSERVER_LIB_DIR} /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-cog-azure-plugin.zip "*.jar"
+
+RUN wget --progress=bar:force:noscroll -c \
+    ${COMMUNITY_EXTENSIONS_URL}/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-cog-google-plugin.zip \
+    -O /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-cog-google-plugin.zip && \
+    unzip -q -o -d ${GEOSERVER_LIB_DIR} /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-cog-google-plugin.zip "*.jar"
+
+# OGC API Maps
+RUN wget --progress=bar:force:noscroll -c \
+    ${COMMUNITY_EXTENSIONS_URL}/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-ogcapi-maps-plugin.zip \
+    -O /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-ogcapi-maps-plugin.zip && \
+    unzip -q -o -d ${GEOSERVER_LIB_DIR} /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-ogcapi-maps-plugin.zip "*.jar"
+
 # OGC API Features
 RUN wget --progress=bar:force:noscroll -c \
     ${STABLE_EXTENSIONS_URL}/geoserver-${STABLE_EXTENSIONS_VERSION}-ogcapi-features-plugin.zip \
     -O /opt/additional_libs/geoserver-${STABLE_EXTENSIONS_VERSION}-ogcapi-features-plugin.zip && \
     unzip -q -o -d ${GEOSERVER_LIB_DIR} /opt/additional_libs/geoserver-${STABLE_EXTENSIONS_VERSION}-ogcapi-features-plugin.zip "*.jar"
 
+# OGC API Tiles
+RUN wget --progress=bar:force:noscroll -c \
+    ${COMMUNITY_EXTENSIONS_URL}/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-ogcapi-tiles-plugin.zip \
+    -O /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-ogcapi-tiles-plugin.zip && \
+    unzip -q -o -d ${GEOSERVER_LIB_DIR} /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-ogcapi-tiles-plugin.zip "*.jar"
+
+# OGC API Coverages
+RUN wget --progress=bar:force:noscroll -c \
+    ${COMMUNITY_EXTENSIONS_URL}/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-ogcapi-coverages-plugin.zip \
+    -O /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-ogcapi-coverages-plugin.zip && \
+    unzip -q -o -d ${GEOSERVER_LIB_DIR} /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-ogcapi-coverages-plugin.zip "*.jar"
+
+# OGC API Styles
+RUN wget --progress=bar:force:noscroll -c \
+    ${COMMUNITY_EXTENSIONS_URL}/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-ogcapi-styles-plugin.zip \
+    -O /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-ogcapi-styles-plugin.zip && \
+    unzip -q -o -d ${GEOSERVER_LIB_DIR} /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-ogcapi-styles-plugin.zip "*.jar"
+
 RUN rm -Rf /opt/additional_libs
 
 USER geoserver
 EXPOSE 8080
-CMD /opt/startup.sh
+CMD ["/opt/startup.sh"]
