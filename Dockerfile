@@ -104,6 +104,7 @@ RUN rm -rf /tmp/*
 
 # copy scripts
 COPY *.sh /opt/
+COPY utils/migrate_oidc/migrate_oidc.py /opt/
 RUN chmod +x /opt/*.sh
 
 WORKDIR /opt
@@ -205,6 +206,12 @@ RUN wget --progress=bar:force:noscroll -c \
     ${COMMUNITY_EXTENSIONS_URL}/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-ogcapi-styles-plugin.zip \
     -O /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-ogcapi-styles-plugin.zip && \
     unzip -q -o -d ${GEOSERVER_LIB_DIR} /opt/additional_libs/geoserver-${COMMUNITY_EXTENSIONS_VERSION}-SNAPSHOT-ogcapi-styles-plugin.zip "*.jar"
+
+# OAuth2 / OpenID Connect plugin
+RUN wget --progress=bar:force:noscroll -c \
+    ${STABLE_EXTENSIONS_URL}/geoserver-${STABLE_EXTENSIONS_VERSION}-sec-oidc-plugin.zip \
+    -O /opt/additional_libs/geoserver-${STABLE_EXTENSIONS_VERSION}-sec-oidc-plugin.zip && \
+    unzip -q -o -d ${GEOSERVER_LIB_DIR} /opt/additional_libs/geoserver-${STABLE_EXTENSIONS_VERSION}-sec-oidc-plugin.zip "*.jar"
 
 RUN rm -Rf /opt/additional_libs
 
