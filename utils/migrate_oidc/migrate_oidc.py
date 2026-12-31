@@ -125,10 +125,21 @@ def atomic_write(path: Path, content: bytes) -> None:
             stream.write(content)
             stream.flush()
             os.fsync(stream.fileno())
-        temporary_path.chmod(mode)
+        if temporary_path.stat().st_mode & 0o777 != mode:
+            temporary_path.chmod(mode)
         temporary_path.replace(path)
     finally:
         temporary_path.unlink(missing_ok=True)
+
+
+def backup_tree(source: Path, destination: Path) -> None:
+    destination.mkdir()
+    for entry in source.iterdir():
+        target = destination / entry.name
+        if entry.is_dir():
+            backup_tree(entry, target)
+        else:
+            shutil.copyfile(entry, target)
 
 
 def migrate(data_dir: Path) -> None:
@@ -159,8 +170,8 @@ def migrate(data_dir: Path) -> None:
     backup = security / "oidc-migration-backups" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     backup.mkdir(parents=True, mode=0o700)
     (backup / "filter").mkdir()
-    shutil.copytree(source_dir, backup / "filter" / "oidc")
-    shutil.copy2(config_path, backup / "config.xml")
+    backup_tree(source_dir, backup / "filter" / "oidc")
+    shutil.copyfile(config_path, backup / "config.xml")
     print(f"Backup: {backup}")
     atomic_write(source_path, xml_bytes(converted))
     print("Migration saved under oidc.")

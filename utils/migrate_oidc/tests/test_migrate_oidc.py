@@ -1,12 +1,14 @@
 from pathlib import Path
+import errno
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
-from migrate_oidc import NEW_CLASS, convert_filter, migrate
+from migrate_oidc import NEW_CLASS, atomic_write, convert_filter, migrate
 
 
 def legacy() -> ET.Element:
@@ -28,6 +30,27 @@ def legacy() -> ET.Element:
 
 
 class MigrationTests(unittest.TestCase):
+    def test_atomic_write_skips_chmod_when_mode_already_matches(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "config.xml"
+            path.write_bytes(b"old")
+            path.chmod(0o600)
+            with patch.object(Path, "chmod", side_effect=PermissionError(errno.EPERM, "Operation not permitted")):
+                atomic_write(path, b"new")
+            self.assertEqual(path.read_bytes(), b"new")
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+    def test_atomic_write_fails_without_replacing_if_mode_cannot_be_preserved(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "config.xml"
+            path.write_bytes(b"old")
+            path.chmod(0o640)
+            with patch.object(Path, "chmod", side_effect=PermissionError(errno.EPERM, "Operation not permitted")):
+                with self.assertRaises(PermissionError):
+                    atomic_write(path, b"new")
+            self.assertEqual(path.read_bytes(), b"old")
+            self.assertEqual(path.stat().st_mode & 0o777, 0o640)
+
     def test_maps_settings_and_preserves_legacy_identity_with_new_callback(self) -> None:
         new = convert_filter(legacy())
         self.assertEqual(new.findtext("oidcClientId"), "example-client")
@@ -124,6 +147,45 @@ class MigrationTests(unittest.TestCase):
                         migrate(data)
                     self.assertEqual(source.read_bytes(), original)
                     self.assertFalse((security / "oidc-migration-backups").exists())
+
+    def test_backup_copies_contents_when_metadata_operations_are_denied(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            data = Path(temporary)
+            security = data / "security"
+            source = security / "filter/oidc/config.xml"
+            source.parent.mkdir(parents=True)
+            original = ET.tostring(legacy())
+            source.write_bytes(original)
+            nested = source.parent / "nested" / "data"
+            nested.parent.mkdir()
+            nested.write_bytes(b"backup data")
+            config = security / "config.xml"
+            original_config = b'<security><filterChain><filters><filter>oidc</filter></filters></filterChain></security>'
+            config.write_bytes(original_config)
+            with patch("shutil.copystat", side_effect=PermissionError(errno.EPERM, "Operation not permitted")):
+                migrate(data)
+            backup = next((security / "oidc-migration-backups").iterdir())
+            self.assertEqual((backup / "filter/oidc/config.xml").read_bytes(), original)
+            self.assertEqual((backup / "filter/oidc/nested/data").read_bytes(), b"backup data")
+            self.assertEqual((backup / "config.xml").read_bytes(), original_config)
+            self.assertEqual(backup.stat().st_mode & 0o777, 0o700)
+            self.assertEqual(ET.parse(source).getroot().tag, "oauth2LoginAuthentication")
+
+    def test_backup_copy_failure_does_not_modify_source(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            data = Path(temporary)
+            security = data / "security"
+            source = security / "filter/oidc/config.xml"
+            source.parent.mkdir(parents=True)
+            original = ET.tostring(legacy())
+            source.write_bytes(original)
+            (security / "config.xml").write_text(
+                '<security><filterChain><filters><filter>oidc</filter></filters></filterChain></security>'
+            )
+            with patch("shutil.copyfile", side_effect=PermissionError(errno.EACCES, "Permission denied")):
+                with self.assertRaises(PermissionError):
+                    migrate(data)
+            self.assertEqual(source.read_bytes(), original)
 
 
 if __name__ == "__main__":
